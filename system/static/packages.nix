@@ -14,14 +14,6 @@
     chromium
     firefox
 
-    # CD/DVD/Blu-ray tools
-    cdrdao
-    cdrtools
-    dvdplusrwtools
-    kdePackages.k3b
-    libdvdcss
-    xorriso
-
     # Database tools
     dbeaver-bin
 
@@ -110,12 +102,15 @@
     jstest-gtk
     lunar-client
     steam
+    (pkgs.tiny-wii-backup-manager or (pkgs.callPackage ./tiny-wii-backup-manager.nix { }))
+    (pkgs.callPackage ./tiny-xbox360-backup-manager.nix { })
 
     # Graphics and camera
     cheese
     exiftool
     gimp
     imagemagick
+    rawtherapee
 
     # Media players and utilities
     ffmpeg
@@ -165,6 +160,7 @@
 
     # Torrent clients
     qbittorrent
+    amule
 
     # VPN
     openfortivpn

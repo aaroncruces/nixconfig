@@ -8,6 +8,7 @@
     ./system/static/desktop.nix
     
     ./system/static/ssh.nix
+    ./system/static/firewall.nix
     ./system/static/bootloader.nix
     ./system/static/audio.nix
     ./system/static/adb.nix
@@ -17,6 +18,7 @@
     ./system/static/vm.nix
     ./system/static/wireshark.nix
     ./system/static/packages.nix
+    ./system/static/k3b.nix
     ./system/static/steam_udev.nix
     
     ./system/dynamic/autologin.nix
