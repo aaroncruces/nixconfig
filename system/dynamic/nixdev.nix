@@ -1,3 +1,6 @@
+# Host policy for nixdev. The hostname guard scopes its storage, SSH listener,
+# and wired bridge to this machine. Its no-DHCP profile shares the uplink with
+# the attached tower and configures a one-address DHCP pool for that link.
 { config, lib, pkgs, ... }:
 
 let
@@ -70,7 +73,8 @@ let
 in {
   # Apply this file only when the current machine's hostname is nixdev.
   config = lib.mkIf (config.networking.hostName == "nixdev") {
-    # Mount NTFS partition at /winfs
+    # Optional Windows data mount. The UID/GID and masks expose the files to
+    # the desktop account, and nofail lets the host boot without this disk.
     fileSystems."/winfs" = lib.mkForce {
       device = "/dev/disk/by-uuid/72563F3E563F0281";
       fsType = "ntfs";
@@ -84,6 +88,7 @@ in {
       ]; # User-readable, aaron access
     };
 
+    # Optional Btrfs subvolume for VM storage, with the mount policy below.
     fileSystems."/vm" = {
       device = "/dev/disk/by-uuid/4ac05c37-3661-489d-bb85-2697bff25cc2";
       fsType = "btrfs";
@@ -98,6 +103,7 @@ in {
       ];
     };
 
+    # Select this host's listener port while retaining the shared SSH policy.
     services.openssh.ports = [ 1814 ];
 
     # Enable NetworkManager as the only network configuration manager.
@@ -125,7 +131,8 @@ in {
     networking.networkmanager.ensureProfiles.profiles =
       nixdevBridgeAddressCascade.profiles;
 
-    # Allow the tower to reach NetworkManager's shared DNS and DHCP services.
+    # Allow the tower to reach the shared DNS and DHCP services if the NixOS
+    # firewall is enabled. The shared firewall module currently disables it.
     networking.firewall.interfaces.br0 = {
       allowedTCPPorts = [ 53 ];
       allowedUDPPorts = [ 53 67 ];

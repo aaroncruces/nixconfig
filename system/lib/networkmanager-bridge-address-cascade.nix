@@ -1,3 +1,6 @@
+# Shared NetworkManager configuration builder imported by both host modules.
+# It keeps profile creation declarative and generates the dispatcher hook from
+# the neighboring shell template using host-specific settings and store paths.
 { lib, pkgs }:
 
 {
@@ -17,7 +20,14 @@
        - dhcpProfileId: the normal DHCP bridge profile.
        - noDhcpFallbackProfileId / noDhcpFallbackAddress: lower-priority static
          profile used when no DHCP server answers.
+       - noDhcpFallbackSharedDhcpRange: optional comma-separated first and last
+         IPv4 addresses for a shared connection's downstream DHCP pool.
        - dhcpServerAddressRules: ordered DHCP server -> preferred address rules.
+
+     The result contains dispatcherScript and profiles. Pass them to
+     networking.networkmanager.dispatcherScripts and ensureProfiles.profiles.
+     A missing required input causes Nix evaluation to fail. An unfamiliar
+     DHCP server keeps the ordinary DHCP address at runtime.
   */
   mkBridgeDhcpAddressCascade = settings:
     let

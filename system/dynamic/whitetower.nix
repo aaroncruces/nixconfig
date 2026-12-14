@@ -1,3 +1,5 @@
+# Host policy for whitetower. The hostname guard scopes its Windows volume,
+# GPU passthrough, libvirt, SSHFS automount, and wired bridge to this machine.
 { config, lib, pkgs, ... }:
 
 let
@@ -48,8 +50,10 @@ let
       ];
     };
 in {
+  # Keep device IDs, remote mounts, and listener settings local to whitetower.
   config = lib.mkIf (config.networking.hostName == "whitetower") {
-    # Mount NTFS partition at /winfs
+    # Optional Windows data mount. Ownership and masks expose it to the
+    # desktop account, and a missing partition does not block boot.
     fileSystems."/winfs" = lib.mkForce {
       device = "/dev/disk/by-uuid/3E28357F283536ED";
       fsType = "ntfs";
@@ -63,17 +67,18 @@ in {
       ]; # User-readable, aaron access
     };
 
-    # # Mount NTFS partition at /winfs
+    # Reference mount for the Windows EFI partition.
     # fileSystems."/winefi" = lib.mkForce {
     #   device = "/dev/disk/by-uuid/EAB0-361A";
     #   fsType = "vfat";
     #   options = [ "defaults" "nofail" ]; # User-readable, aaron access
     # };
 
-    ## FUSE kernel module
+    # FUSE kernel support is required by the host's SSHFS mounts.
     boot.kernelModules = [ "fuse" ];
 
-    # Enable iGPU passthrough for VMs on whitetower.
+    # Enable the AMD IOMMU and reserve the selected GPU for vfio-pci. Load
+    # VFIO from the initrd and keep the normal AMD GPU drivers away from it.
     boot.kernelParams =
       [ "amd_iommu=on" "iommu=pt" "vfio-pci.ids=1002:15dd,1002:15de" ];
 
@@ -86,15 +91,18 @@ in {
       softdep amdgpu pre: vfio-pci
     '';
 
+    # Enable the libvirt daemon and its desktop management application here.
     virtualisation.libvirtd.enable = true;
     programs.virt-manager.enable = true;
 
-    # FUSE userspace config
+    # Allow FUSE mounts that are usable by accounts other than their owner.
     programs.fuse.userAllowOther = true;
 
     # Install SSHFS
     environment.systemPackages = with pkgs; [ fuse3 sshfs sshfs-fuse ];
 
+    # Reference for a static Windows chainloader entry. Shared GRUB policy
+    # currently uses OS probing to discover other installed systems.
     # boot.loader.grub.extraEntries = ''
     #   menuentry "Windows" {
     #     insmod part_gpt
@@ -105,13 +113,27 @@ in {
     #   }
     # '';
 
+    # Select this host's listener port while retaining the shared SSH policy.
     services.openssh.ports = [ 1812 ];
 
     # Enable SSHFS support
     boot.supportedFilesystems = [ "sshfs" ];
 
+    # Mount the redtower export when accessed. SSHFS uses the configured SSH
+    # identity and port and attempts to reconnect after a dropped connection.
+    # Treat the mount as optional at boot so it can stay offline on other LANs.
+    #
+    # For option changes, close files and leave /redtower in all shells.
+    # Stop both units before switching to prevent access triggering a mount.
+    #   sudo systemctl stop redtower.automount redtower.mount
+    #   sudo nixos-rebuild switch
+    #   sudo systemctl start redtower.automount
+    # If switched while mounted, SSHFS rejects systemd's "-o remount".
+    # If journalctl -b -u redtower.mount confirms that error and /etc/fstab
+    # has the new options, run sudo systemctl restart redtower.mount once.
+    # Verify access with ls /redtower and findmnt -t fuse.sshfs -M /redtower.
     fileSystems."/redtower" = {
-      device = "aaron@192.168.1.10:/";
+      device = "aaron@192.168.0.10:/";
       fsType = "sshfs";
       options = [
         "allow_other"
@@ -119,6 +141,16 @@ in {
         "reconnect"
         "port=1810"
         "IdentityFile=/home/aaron/.ssh/id_ed25519_nopass"
+
+        # Root cannot answer an SSH prompt during automount. Ignore both
+        # known_hosts files for this mount only and discard new host keys.
+        # This accepts an impostor at the configured address. To restore
+        # verification, remove these three options, verify the host key as
+        # root for this address and port, then follow the steps above.
+        "StrictHostKeyChecking=no"
+        "UserKnownHostsFile=/dev/null"
+        "GlobalKnownHostsFile=/dev/null"
+
         "_netdev"
         "x-systemd.automount"
         "noauto"

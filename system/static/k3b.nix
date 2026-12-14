@@ -1,3 +1,5 @@
+# Install K3b and its disc-writing tools. The generated KDE configuration
+# points K3b to known Nix store executables on every system deployment.
 { lib, pkgs, ... }:
 
 {
@@ -10,9 +12,9 @@
     xorriso
   ];
 
-  # K3b's default search directories do not include the NixOS system profile.
-  # Manage only these paths; [$i] overrides stale paths saved in user settings.
-  # Other K3b preferences remain editable.
+  # Include the system profile and privileged wrapper directories in the K3b
+  # search path. The KDE [$i] marker locks these entries against user overrides.
+  # The per-program defaults resolve to the selected package versions.
   environment.etc."xdg/k3brc".text = lib.generators.toINI { } {
     "External Programs" = {
       "search path[$i]" = lib.concatStringsSep "," [

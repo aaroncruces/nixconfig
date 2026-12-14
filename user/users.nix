@@ -1,11 +1,17 @@
+# Configure the shared desktop account, its login shell, and access to local
+# administration, devices, containers, VMs, and packet capture.
 { config, lib, pkgs, ... }:
 
 {
+  # Membership in this group provides access to the capture integration in
+  # system/static/wireshark.nix.
   users.groups.wireshark = {
     members = [ "aaron" ];
   };
   users.users.aaron = {
     isNormalUser = true;
+    # Supplementary groups grant administrative and service/device access.
+    # Review memberships alongside the modules that configure those services.
     extraGroups = [
       "wheel"
       "networkmanager"
@@ -25,15 +31,17 @@
       "optical"
       # for usb serial. change it to other file
       "dialout"
-    ]; # sudo and NetworkManager access
-    initialPassword = "changeme"; # Change after install
+    ];
+    # Bootstrap password for a newly created account. Replace after install.
+    initialPassword = "changeme";
     shell = pkgs.zsh;
   };
 
   # Enable zsh for proper shell integration
   programs.zsh.enable = true;
 
-  # Ensure zsh is installed
+  # Expose zsh in the system profile as well as selecting it as the login shell.
   environment.systemPackages = with pkgs; [ zsh ];
+  # Limit Nix daemon access to members of the administrative wheel group.
   nix.settings.allowed-users = [ "@wheel" ];
 }

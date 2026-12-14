@@ -1,8 +1,11 @@
-# to use xinitrc (sddm needs to be disabled)
+# Optional manual Xorg startup through xinit or startx. The shared desktop
+# module does not import this file. A manual session uses the Stow-managed
+# .xinitrc and an unused display/VT in place of a display-manager session.
 { config, lib, pkgs, ... }:
 
 {
-  # Install i3, polybar, and dmenu
+  # Supply the window manager, session launcher, display tools, and X authority
+  # utility for the user-provided .xinitrc.
   environment.systemPackages = with pkgs; [
     i3
     polybar
@@ -16,7 +19,8 @@
     xorg.xsetroot
     xorg.xauth
   ];
-  ##THE CONFIG FILES AND XINITRC IS MANAGED BY STOW+GIT
+  # Generate and export an Xorg configuration using the modesetting driver.
+  # User session configuration and .xinitrc are maintained through Git and Stow.
   services.xserver = {
        enable = true;
       #  windowManager.i3 = {

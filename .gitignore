@@ -1,4 +1,6 @@
+# Host-local files generated at installation or maintained on the installed host.
 hardware-configuration.nix
 system/dynamic/partitions.nix
 system/dynamic/hostname.nix
+# Local configuration dump produced by initial_commands.sh.
 dump.txt

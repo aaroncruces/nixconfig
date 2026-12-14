@@ -7,6 +7,10 @@ set -u
 # NixOS/NetworkManager own the bridge profiles. This hook only performs the
 # runtime-only decision that cannot be expressed in a profile: selecting a stable
 # IPv4 address after the DHCP server has identified the LAN.
+# NetworkManager invokes the installed executable with the interface and event
+# as positional arguments. The template relies on Nix substitutions for command
+# paths and host settings. Runtime failures and address decisions can be checked
+# with journalctl -t networkmanager-address-cascade.
 
 # Bridge interface this generated hook is allowed to modify.
 configured_bridge_interface=@bridgeInterfaceShell@
@@ -83,6 +87,9 @@ if [ -z "$observed_dhcp_server_address" ]; then
   ')"
 fi
 
+# Read the first matching DHCP option from the active interface. Argument 1 is
+# nmcli's option name. Missing options print nothing, so the caller can omit
+# their corresponding gateway or DNS overrides.
 read_dhcp_option_from_nmcli() {
   option_name="$1"
 
@@ -159,6 +166,8 @@ if [ -n "$observed_ipv4_dns_servers" ]; then
   nmcli_device_modify_args+=(ipv4.dns "$observed_ipv4_dns_servers")
 fi
 
+# An nmcli failure aborts the address switch before kernel synchronization and
+# DHCP lease removal. Keep the selected address in the journal for diagnosis.
 if ! "$nmcli" "${nmcli_device_modify_args[@]}"; then
   "$logger" -t networkmanager-address-cascade "$configured_bridge_interface: failed to apply temporary NetworkManager address $selected_static_cidr"
   exit 1

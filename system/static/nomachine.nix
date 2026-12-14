@@ -1,7 +1,11 @@
-# /etc/nixos/nomachine.nix
+# Optional package for the proprietary NoMachine client launcher. The main
+# configuration does not import it. The build needs the vendor tarball in the
+# Nix store and installs files under the derivation output.
 { config, pkgs, ... }:
 
 let
+  # requireFile reports provisioning instructions when the pinned tarball is
+  # missing. The content hash ties the build to this exact vendor release.
   nomachinePkg = pkgs.requireFile rec {
     name = "nomachine_9.7.3_1_x86_64.tar.gz";
     url = "https://web9001.nomachine.com/download/9.7/Linux/nomachine_9.7.3_1_x86_64.tar.gz";
@@ -17,6 +21,8 @@ let
     '';
   };
 
+  # Unpack the vendor distribution, run its installer with a store-local
+  # prefix, and expose nxplayer in launchers through the desktop entry below.
   nomachineInstalled = pkgs.stdenv.mkDerivation {
     pname = "nomachine";
     version = "9.7.3";
@@ -52,5 +58,7 @@ EOF
   };
 in
 {
+  # Adding the package makes its desktop file available through the system
+  # profile. This module declares no NoMachine systemd service.
   environment.systemPackages = [ nomachineInstalled ];
 }

@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 
-# Default values
+# Synchronize host branches and master from a Git checkout. Defaults are the
+# origin remote and the nixdev and whitetower branches. This can commit every
+# pending change, switch branches, create merge commits, and push to the remote.
+# A failed Git operation stops the sequence. Earlier pushes stay published,
+# and a merge conflict can leave the checkout on the branch being merged.
+
+# Default remote and space-separated host branch list.
 DEFAULT_REMOTE="origin"
 DEFAULT_BRANCHES="nixdev whitetower"
 
-# Parse command line arguments
+# Parse overrides and serve --help before running Git operations.
 REMOTE="$DEFAULT_REMOTE"
 BRANCHES_STRING="$DEFAULT_BRANCHES"
 
@@ -32,15 +38,15 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# Convert branches string to array
+# Split the supplied list into the ordered set of branches to synchronize.
 read -ra BRANCHES <<< "$BRANCHES_STRING"
 
-# Function to log messages
+# Write a timestamped progress or failure message to standard output.
 log() {
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1"
 }
 
-# Save the current branch
+# Remember the branch to restore after the complete synchronization succeeds.
 current_branch=$(git rev-parse --abbrev-ref HEAD)
 if [ -z "$current_branch" ]; then
   log "Error: Could not determine current branch. Exiting."
@@ -48,7 +54,8 @@ if [ -z "$current_branch" ]; then
 fi
 log "Current branch is $current_branch"
 
-# Commit any pending changes in current branch before starting merge process
+# Stage all changes, including new files and deletions. If the index is dirty,
+# create the generic merge commit and publish the starting branch first.
 log "Adding and committing any pending changes in current branch"
 git add -A
 if git diff --cached --quiet; then
@@ -60,7 +67,7 @@ else
 fi
 
 
-# Ensure we're in a git repository
+# Confirm this is a Git work tree before fetching the remote branch data.
 if ! git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
   log "Error: Not in a Git repository. Exiting."
   exit 1
@@ -70,7 +77,7 @@ fi
 log "Fetching latest data from $REMOTE remote"
 git fetch $REMOTE || { log "Error: Failed to fetch from $REMOTE"; exit 1; }
 
-# Create and track master if not already present, and pull updates
+# Bring local master up to date or create it from the remote tracking branch.
 log "Setting up local master to track $REMOTE/master"
 if git show-ref --quiet refs/heads/master; then
   log "Local master already exists, pulling updates"
@@ -80,7 +87,7 @@ else
   git checkout -b master $REMOTE/master || { log "Error: Failed to track $REMOTE/master"; exit 1; }
 fi
 
-# Create, track, and pull each branch locally
+# Update or create each local host branch before using it as a merge input.
 for branch in "${BRANCHES[@]}"; do
   log "Setting up local branch $branch to track $REMOTE/$branch"
   if git show-ref --quiet refs/heads/"$branch"; then
@@ -92,7 +99,7 @@ for branch in "${BRANCHES[@]}"; do
   fi
 done
 
-# Merge all branches into master
+# Merge the host branches into master in the requested order, then publish it.
 log "Switching to master"
 git checkout master || { log "Error: Failed to checkout master"; exit 1; }
 
@@ -104,7 +111,7 @@ done
 log "Pushing updated master to $REMOTE/master"
 git push $REMOTE master || { log "Error: Failed to push to $REMOTE/master"; exit 1; }
 
-# Merge master back into each branch
+# Propagate the combined master history to each host branch and publish each.
 for branch in "${BRANCHES[@]}"; do
   log "Switching to $branch"
   git checkout "$branch" || { log "Error: Failed to checkout $branch"; exit 1; }
@@ -118,6 +125,6 @@ done
 
 log "All merges and pushes completed successfully"
 
-# Switch back to the original branch
+# Return to the original branch after all merges and pushes have succeeded.
 log "Switching back to original branch: $current_branch"
 git checkout "$current_branch" || { log "Error: Failed to checkout $current_branch"; exit 1; }

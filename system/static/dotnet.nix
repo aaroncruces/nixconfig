@@ -1,6 +1,10 @@
+# Shared .NET 8 and ODBC client stack for a legacy SQL Server connection.
+# The driver registration and OpenSSL profile are generated under /etc.
 { config, pkgs, lib, ... }:
 
 let
+  # Compose the linker search path from the unixODBC, FreeTDS, and OpenSSL
+  # store paths so dynamically loaded client libraries can resolve them.
   odbcLibraryPath = lib.makeLibraryPath [
     pkgs.unixODBC
     pkgs.freetds
@@ -15,12 +19,16 @@ in
     openssl
   ];
 
+  # These environment overrides apply to processes using the system session
+  # environment, including unrelated clients that honor OPENSSL_CONF.
   environment.variables = {
     LD_LIBRARY_PATH = odbcLibraryPath;
     ODBCSYSINI = "/etc";
     OPENSSL_CONF = "/etc/ssl/openssl-sqlserver2012.cnf";
   };
 
+  # Register the named FreeTDS driver for unixODBC. Connection endpoints and
+  # credentials are supplied by the application or a separate DSN.
   environment.etc."odbcinst.ini".text = ''
     [FreeTDS]
     Description=FreeTDS ODBC driver for SQL Server
@@ -29,6 +37,8 @@ in
     UsageCount=1
   '';
 
+  # Compatibility profile for legacy SQL Server TLS. This permits TLS 1.0 and
+  # lowers the cipher security level for clients that load the profile.
   environment.etc."ssl/openssl-sqlserver2012.cnf".text = ''
     openssl_conf = openssl_init
 

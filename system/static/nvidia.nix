@@ -1,5 +1,8 @@
+# Shared NVIDIA graphics stack and graphical login. This module connects the
+# host driver, GDM/GNOME, and the container and media applications using CUDA.
 { config, pkgs, ... }:
 
+# Historical example for pinning a patched NVIDIA source.
 # let
 #   nvidiaPatchSrc = builtins.fetchGit {
 #     url = "https://github.com/icewind1991/nvidia-patch-nixos.git";
@@ -12,7 +15,7 @@
 
   # nixpkgs.config.allowUnfree = true;
 
-  # NVIDIA driver setup
+  # Export the Xorg configuration with NVIDIA selected as its video driver.
   services.xserver = {
     enable = true;
     videoDrivers = [ "nvidia" ];
@@ -20,22 +23,24 @@
     # displayManager.autoLogin.enable = true;
     # displayManager.autoLogin.user = "aaron";
   };
+  # Offer GNOME and use GDM to start the selected graphical session.
   services.desktopManager.gnome.enable = true;
   services.displayManager.gdm.enable = true;
 
   hardware = {
-    # OpenGL support (for 24.05+; use graphics.enable in unstable)
-
+    # Expose 64-bit and 32-bit graphics libraries to desktop clients and games.
     graphics = {
       enable = true;
       enable32Bit = true;
     };
+    # Use the open NVIDIA kernel module with modesetting enabled. Keep both
+    # optional NVIDIA power-management paths disabled in the current profile.
     nvidia = {
       modesetting.enable = true;
       powerManagement.enable = false;
       powerManagement.finegrained = false;
       nvidiaSettings = true;
-      open = true; # Set false for proprietary if open modules fail
+      open = true; # Select false on systems requiring the proprietary kernel module.
       # package = pkgs.nvidia-patch.patch-nvenc (pkgs.nvidia-patch.patch-fbc
       #   config.boot.kernelPackages.nvidiaPackages.stable);
     };
@@ -48,14 +53,15 @@
     };
   };
 
-  # Docker integration
+  # Register the NVIDIA Docker runtime alongside the CDI settings in vm.nix.
   virtualisation.docker = {
     enable = true;
     extraOptions =
       "--add-runtime nvidia=/run/current-system/sw/bin/nvidia-container-runtime";
   };
 
-  # System packages
+  # Build FFmpeg with CUDA filters and NVIDIA codecs. Install GPU monitoring
+  # and CDI tools alongside it for troubleshooting host and container access.
   environment.systemPackages = with pkgs; [
     (ffmpeg-full.override {
       withUnfree = true;
@@ -71,6 +77,6 @@
     nvidia-container-toolkit # For manual CDI tools
   ];
 
-  # User groups
+  # Grant the configured desktop account access to video devices and Docker.
   users.users.aaron.extraGroups = [ "video" "docker" ];
 }

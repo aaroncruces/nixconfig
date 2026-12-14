@@ -1,8 +1,11 @@
+# Shared Docker storage and QEMU bridge policy. Individual host modules can
+# enable libvirt and configure devices or networks for that machine.
 { config, lib, pkgs, ... }:
 
 {
-  ### to get the location of .fd on update:
-  # virsh domcapabilities --machine pc-q35-9.2 | xmllint --xpath '/domainCapabilities/os' - 
+  # Inspect the firmware paths advertised for a particular libvirt machine
+  # type when checking firmware changes after a QEMU update.
+  # virsh domcapabilities --machine pc-q35-9.2 | xmllint --xpath '/domainCapabilities/os' -
 
   environment.systemPackages = with pkgs; [
     # Virtualization
@@ -16,6 +19,8 @@
   ];
 
   virtualisation = {
+    # Use Btrfs for Docker storage and accept CDI device definitions. The
+    # NVIDIA runtime is added separately in nvidia.nix.
     docker = {
       enable = true;
       storageDriver = "btrfs";
@@ -25,6 +30,7 @@
         };
       };
     };
+    # Reference configurations for optional VirtualBox and libvirt features.
     # virtualbox.host = {
     #   enable = true;
     #   enableExtensionPack =
@@ -46,12 +52,12 @@
     # spiceUSBRedirection.enable = true; # enable usb redirection in virt-manager
   };
 
-  # Enable virt-manager
+  # Reference settings for VM management and host account access.
   # programs.virt-manager.enable = true;
   # users.extraGroups.vboxusers.members = [ "user-with-access-to-virtualbox" ];
   # users.extraGroups.libvirtd.members = [ "user-with-access-to-virtualbox" ];
 
-  # Automatically create virtio-win.iso on activation
+  # Reference activation hook to stage the Windows VirtIO driver ISO.
   # system.activationScripts.createVirtioIso = lib.stringAfter [ "var" ] ''
   #   mkdir -p /var/lib/libvirt/images
   #   if [ ! -f /var/lib/libvirt/images/virtio-win.iso ]; then
@@ -61,6 +67,8 @@
   #   fi
   # '';
 
+  # Allow QEMU's bridge helper to attach guests to the host bridge or libvirt's
+  # conventional virtual bridge when those interfaces are present.
   environment.etc."qemu/bridge.conf" = {
     text = ''
       allow br0
